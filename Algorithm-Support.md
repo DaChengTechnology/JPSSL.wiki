@@ -1,0 +1,62 @@
+# 算法支持总览
+
+| 算法 | 模式 | CPU 加速 | GPU 加速 |
+|------|------|----------|----------|
+| **AES-128/256** | ECB、CBC+PKCS7、GCM、CCM | AES-NI（约 5 GB/s）、AVX2/AVX512 GCM | ECB kernel（实验性） |
+| **ChaCha20-Poly1305** | 流加密、AEAD | AVX2 / AVX-512 多块并行 | Keystream kernel（实验性） |
+| **RSA 2048/4096** | PKCS#1 v1.5、OAEP、PSS | Montgomery CIOS + MULX 汇编、批量 AVX2/AVX512 | 批量模幂（实验性） |
+| **SHA-1** | 哈希（FIPS 180-4） | AVX2 8 路 / AVX-512 16 路多缓冲批量哈希 | — |
+| **SHA-256** | 哈希 | SHA-NI | — |
+| **SHA-384/512** | 哈希（FIPS 180-4） | SSE4.1 消息调度 | GPU kernel（实验性） |
+| **SHA3-256/384/512** | 哈希（FIPS 202，Keccak） | — | — |
+| **HMAC-SHA256/SHA384/SM3** | MAC | — | — |
+| **HKDF-SHA256/SHA384/SM3** | TLS 1.3 密钥派生 | — | — |
+| **X25519** | ECDH 密钥交换 | AVX-512 | — |
+| **X448** | ECDH 密钥交换 | AVX2 / AVX-512 | — |
+| **Ed25519** | 数字签名（EdDSA） | AVX-512、批量验签 | — |
+| **Ed448** | 数字签名（EdDSA） | AVX2 / AVX-512、批量验签 | — |
+| **ECDSA P-256** | 数字签名（secp256r1） | — | — |
+| **SM2** | 数字签名 / 密钥交换（sm2p256v1，GM/T 0003） | Montgomery(CIOS) + wNAF-5 标量乘 + Shamir 双标量 | — |
+| **SM3** | 密码杂凑（256-bit，GM/T 0004） | MSVC x64 MASM 标量汇编 | — |
+| **SM4** | 分组密码（128-bit，GM/T 0002），ECB / CBC / GCM / CCM | T 表加速标量核心，SM4-GCM 使用 PCLMULQDQ 快速 GHASH | — |
+| **X.509 v3** | 证书 DER 编解码（RFC 5280）、自签名、证书链、SAN / KeyUsage / BasicConstraints | — | — |
+| **TLS 1.2/1.3** | 完整握手、密码套件协商、ECDHE/RSA、0-RTT、RFC 8998 国密套件 | AVX2/AVX512 GCM | — |
+| **Base64** | RFC 4648 编解码 | AVX2（约 21-22 GB/s 编码）、AVX-512（约 17 GB/s 解码） | — |
+| **证书透明（CT）** | RFC 6962 国际（SHA-256 + ECDSA P-256 / RSA）+ 国密（SM3 + SM2） | — | — |
+
+## TLS 密码套件
+
+### TLS 1.3
+
+- AES-128-GCM / AES-256-GCM（SHA-256 / SHA-384）
+- ChaCha20-Poly1305（SHA-256）
+- AES-128-CCM
+- **RFC 8998 国密**：`TLS_SM4_GCM_SM3` + SM2 签名
+- 证书签名算法：Ed25519、Ed448、ECDSA P-256、RSA-2048/4096、SM2
+- 密钥交换：X25519、X448（基于前向保密 ECDHE）
+- 会话恢复：PSK / NewSessionTicket / 0-RTT early data
+
+### TLS 1.2（RFC 5246）
+
+| 套件 | 密钥交换 | 加密 | 哈希 |
+|------|---------|------|------|
+| `0xC02C` | ECDHE-ECDSA | AES-256-GCM | SHA-384 |
+| `0xC030` | ECDHE-RSA | AES-256-GCM | SHA-384 |
+| `0xC02B` | ECDHE-ECDSA | AES-128-GCM | SHA-256 |
+| `0xC02F` | ECDHE-RSA | AES-128-GCM | SHA-256 |
+| `0xCCA9` | ECDHE-ECDSA | ChaCha20-Poly1305 | SHA-256 |
+| `0xCCA8` | ECDHE-RSA | ChaCha20-Poly1305 | SHA-256 |
+| `0x009C` | RSA | AES-128-GCM | SHA-256 |
+| `0x009D` | RSA | AES-256-GCM | SHA-384 |
+
+## 标准合规
+
+- AES：FIPS 197；GCM：NIST SP 800-38D；CCM：NIST SP 800-38C
+- SHA-2：FIPS 180-4；SHA-3：FIPS 202
+- RSA：PKCS#1 v1.5 / OAEP（RFC 8017）/ PSS（RFC 8017）
+- Ed25519 / Ed448 / X25519 / X448：RFC 8032 / RFC 7748
+- ECDSA：secp256r1（FIPS 186-4）
+- X.509：RFC 5280
+- TLS 1.2：RFC 5246；TLS 1.3：RFC 8446；国密 TLS：RFC 8998
+- CT：RFC 6962（国际）/ RFC 9162 一致性证明（验证按 §2.1.4.2）/ GM/T 草案（国密）
+- 国密：GM/T 0002-2012（SM4）、GM/T 0003-2012（SM2）、GM/T 0004-2012（SM3）
