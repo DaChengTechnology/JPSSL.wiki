@@ -25,6 +25,28 @@ aes_gcm_encrypt(ctx, iv, 12, plaintext, aad, ct, tag);
 
 硬件加速：AES-NI + PCLMULQDQ（GCM GHASH）；AVX512 VAES GCM 8 路并行。
 
+### GHASH / GF(2^128)（GCM 认证核心，可单独使用）
+
+```cpp
+uint8_t H[16], S[16];              // H = AES_encrypt(K, 0^128)
+
+// 一次性 GHASH（末尾块自动补零）
+ghash(H, data, S);
+
+// 增量 GHASH（流式，分块喂入）
+ghash_ctx g;
+ghash_init(&g, H);
+ghash_update(&g, aad.data(), aad.size());
+ghash_update(&g, ciphertext.data(), ciphertext.size());
+ghash_final(&g, S);
+
+// 完整 GCM 认证哈希（含 AAD/密文分段补零与长度块，输出 GCM 的 S 值）
+gcm_ghash(H, aad, ciphertext, S);
+// 完整 GCM 标签：tag = S ^ AES_encrypt(K, J0)，J0 = IV || 0^31 || 1
+```
+
+底层原语 `gf128_mul`（PCLMULQDQ 加速的 GF(2^128) 乘法，NIST 大端序约定）同样公开，可用于自定义认证构造。
+
 ## ChaCha20-Poly1305
 
 头文件：`include/chacha20_poly1305.hpp`

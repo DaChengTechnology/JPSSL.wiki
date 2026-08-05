@@ -3,6 +3,7 @@
 | 算法 | 模式 | CPU 加速 | GPU 加速 |
 |------|------|----------|----------|
 | **AES-128/256** | ECB、CBC+PKCS7、GCM、CCM | AES-NI（约 5 GB/s）、AVX2/AVX512 GCM | ECB kernel（实验性） |
+| **GHASH / GF(2^128)** | GCM 认证原语（一次性/增量/GCM 完整哈希） | PCLMULQDQ | — |
 | **ChaCha20-Poly1305** | 流加密、AEAD | AVX2 / AVX-512 多块并行 | Keystream kernel（实验性） |
 | **RSA 2048/4096** | PKCS#1 v1.5、OAEP、PSS | Montgomery CIOS + MULX 汇编、批量 AVX2/AVX512 | 批量模幂（实验性） |
 | **SHA-1** | 哈希（FIPS 180-4） | AVX2 8 路 / AVX-512 16 路多缓冲批量哈希 | — |
