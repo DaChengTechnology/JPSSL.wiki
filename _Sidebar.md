@@ -23,6 +23,7 @@
 - [MUSA GPU 加速](MUSA-GPU)
 - [性能基准](Benchmarks)
 - [测试与 CI](Testing)
+- [ECDSA 性能与 SIMD 可行性](ECDSA-SIMD-Feasibility)
 
 ### 外部链接
 
