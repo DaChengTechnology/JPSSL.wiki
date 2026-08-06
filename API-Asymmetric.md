@@ -1,6 +1,6 @@
 # 非对称加密 API
 
-## RSA 2048 / 4096
+## RSA 2048 / 4096（[PKCS#1 v2.2 / RFC 8017](https://www.rfc-editor.org/rfc/rfc8017)）
 
 头文件：`include/rsa.hpp`
 
@@ -23,8 +23,8 @@ rsa4096_keygen(pub4, prv4);
 支持的填充方案（`include/rsa.hpp` 相关函数）：
 
 - PKCS#1 v1.5（RSA 加密 / 签名，`rsa_schemes.cpp`）
-- OAEP（RFC 8017，`rsa_oaep.cpp`）
-- PSS（RFC 8017，`rsa_pss.cpp`）
+- OAEP（[RFC 8017](https://www.rfc-editor.org/rfc/rfc8017)，`rsa_oaep.cpp`）
+- PSS（[RFC 8017](https://www.rfc-editor.org/rfc/rfc8017)，`rsa_pss.cpp`）
 
 性能特性：
 
@@ -34,7 +34,7 @@ rsa4096_keygen(pub4, prv4);
 - **批量模幂**：AVX2 / AVX-512 批量 Montgomery（`rsa_batch_dispatch.cpp`），用于服务器批量解密场景。
 - **keygen 素数预算兜底**：素数搜索预算 100ms，超时后从预制素数表（1024 位 ×50 对 + 2048 位 ×50 对，MR 已验证）随机取一组完成 keygen，保证永不卡死。预制素数公开、仅作测试/兜底，不用于生产密钥。
 
-## ECDSA P-256
+## ECDSA P-256（[FIPS 186-4](https://csrc.nist.gov/pubs/fips/186-4/final)）
 
 头文件：`include/ecdsa.hpp`
 
@@ -50,9 +50,9 @@ ecdsa_p256_sign(priv, (const uint8_t*)"message", 7, sig);
 bool ok = ecdsa_p256_verify(pub, (const uint8_t*)"message", 7, sig);
 ```
 
-曲线：secp256r1（P-256）。
+曲线：[secp256r1](https://www.secg.org/sec2-v2.pdf)（P-256，NIST 曲线）。
 
-## Ed25519
+## Ed25519（[RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)）
 
 头文件：`include/ed25519.hpp`（批量验签：`include/ed25519_batch.hpp`）
 
@@ -70,7 +70,7 @@ bool ok = ed25519_verify(pub, (const uint8_t*)"message", 7, sig);
 
 加速：AVX-512（`ed25519_avx512.cpp`）、Radix-51 表示（`ed25519_r51.cpp`）、批量验签（`ed25519_batch_dispatch.cpp`）。
 
-## Ed448
+## Ed448（[RFC 8032](https://www.rfc-editor.org/rfc/rfc8032)）
 
 头文件：`include/ed448.hpp`（批量验签：`include/ed448_batch.hpp`）
 
@@ -88,7 +88,7 @@ bool ok = ed448_verify(pub, (const uint8_t*)"message", 7, sig);
 
 加速：AVX2 / AVX-512（`ed448_avx2.cpp` / `ed448_avx512.cpp`）、批量验签（`ed448_batch_dispatch.cpp`）。
 
-## X25519
+## X25519（[RFC 7748](https://www.rfc-editor.org/rfc/rfc7748)）
 
 头文件：`include/x25519.hpp`
 
@@ -106,7 +106,7 @@ x25519_scalar_mult(shared, alice_priv, bob_pub);
 
 加速：AVX-512（`x25519_avx512.cpp`）。
 
-## X448
+## X448（[RFC 7748](https://www.rfc-editor.org/rfc/rfc7748)）
 
 头文件：`include/x448.hpp`
 
@@ -122,7 +122,7 @@ x448_scalar_mult(shared, priv, peer_pub);
 
 加速：AVX2 / AVX-512（`x448_avx2.cpp` / `x448_avx512.cpp`），批量（`test_x448_batch`）。
 
-## SM2（GM/T 0003-2012）
+## SM2（[GM/T 0003-2012](https://www.oscca.gov.cn/)，[RFC 8998 国密 TLS](https://www.rfc-editor.org/rfc/rfc8998)）
 
 头文件：`include/sm2.hpp`
 

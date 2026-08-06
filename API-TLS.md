@@ -2,7 +2,7 @@
 
 头文件：`include/tls.hpp`，命名空间 `jpssl::tls`。
 
-TLS 模块提供完整的 TLS 1.2 和 TLS 1.3 握手流程、记录层加解密、SNI 多域名证书管理、0-RTT 早数据。支持 AES-128/256-GCM、ChaCha20-Poly1305、AES-128-CCM 等密码套件，以及 Ed25519、ECDSA P-256、RSA-2048/4096、SM2 等多种证书签名算法，并支持 **RFC 8998 国密套件**（TLS_SM4_GCM_SM3 + SM2）。
+TLS 模块提供完整的 TLS 1.2 和 TLS 1.3 握手流程、记录层加解密、SNI 多域名证书管理、0-RTT 早数据。支持 AES-128/256-GCM、ChaCha20-Poly1305、AES-128-CCM 等密码套件，以及 Ed25519、ECDSA P-256、RSA-2048/4096、SM2 等多种证书签名算法，并支持 **[RFC 8998 国密套件](https://www.rfc-editor.org/rfc/rfc8998)**（TLS_SM4_GCM_SM3 + SM2）。
 
 ```cpp
 #include "tls.hpp"
@@ -11,7 +11,7 @@ using namespace jpssl::tls;
 
 ## 1. 创建证书
 
-证书是 TLS 握手的关键组件，包含公钥、私钥和签名算法。jpssl 集成了 **X.509 v3**（RFC 5280）证书编码：当 `cert_data` 为空时，握手过程会自动调用 `tls_make_x509_self_signed()` 生成标准的 X.509 v3 DER 自签名证书（含 SAN、KeyUsage、EKU 扩展），也可以手动预生成并填入 `cert_data`。
+证书是 TLS 握手的关键组件，包含公钥、私钥和签名算法。jpssl 集成了 **X.509 v3**（[RFC 5280](https://www.rfc-editor.org/rfc/rfc5280)）证书编码：当 `cert_data` 为空时，握手过程会自动调用 `tls_make_x509_self_signed()` 生成标准的 X.509 v3 DER 自签名证书（含 SAN、KeyUsage、EKU 扩展），也可以手动预生成并填入 `cert_data`。
 
 ```cpp
 // ── Ed25519 证书（握手时自动生成 X.509 DER） ──
@@ -35,7 +35,7 @@ rsa_cert->subject_name = "example.net";
 rsa_cert->sig_alg = SignatureAlgorithm::RSA_PKCS1_SHA256;
 rsa_keygen(rsa_cert->pub.rsa, rsa_cert->priv.rsa);
 
-// ── SM2 证书（RFC 8998 国密 TLS） ──
+// ── SM2 证书（[RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) 国密 TLS） ──
 auto sm2_cert = std::make_unique<tls_certificate>();
 sm2_cert->subject_name = "example.cn";
 sm2_cert->sig_alg = SignatureAlgorithm::SM2_SM3;
@@ -208,7 +208,7 @@ auto enc_eoed = tls_encrypt_handshake(server2, eoed.data(), eoed.size());
 tls13_process_end_of_early_data(client2, eoed.data(), eoed.size());
 ```
 
-## 6. TLS 1.2 握手（RFC 5246）
+## 6. TLS 1.2 握手（[RFC 5246](https://www.rfc-editor.org/rfc/rfc5246)）
 
 支持 **RSA** 和 **ECDHE**（X25519）两种密钥交换方式，完整的密码套件协商、ServerKeyExchange、Certificate、ServerHelloDone 消息流程。
 
@@ -289,7 +289,7 @@ bool s_ok = tls_server_decrypt(server, client_record.data(),
 |------|------|
 | `tls13_make_client_hello(s, out)` | 客户端生成 ClientHello（含 SNI + X25519 key_share） |
 | `tls13_make_server_flight(s, ch, len, out, cert_mgr)` | 服务端处理 ClientHello，生成完整回包（SH+EE+Cert+CV+SF） |
-| `tls13_process_server_flight(s, data, len, out, cert_mgr)` | 客户端处理服务端回包，生成 Client Finished |
+| `tls13_process_server_flight(s, data, len, out, cert_mgr, trust)` | 客户端处理服务端回包，生成 Client Finished；`trust`（`tls_trust_store*`）提供时对服务端证书链执行 x509 验证（含主机名匹配），失败则握手失败 |
 | `tls13_process_client_finished(s, data, len)` | 服务端验证客户端 Finished |
 | `tls13_handshake_client(s, ch, resp, len)` | 简化版客户端握手（一次性） |
 | `tls13_handshake_server(s, ch, len, out, cert_mgr)` | 简化版服务端握手（一次性） |
@@ -328,9 +328,15 @@ bool s_ok = tls_server_decrypt(server, client_record.data(),
 | `tls_certificate` | 证书结构体，含公钥、私钥、签名算法 |
 | `tls_certificate::sign(data, len, sig, sig_len)` | 使用证书私钥签名 |
 | `tls_certificate::verify(data, len, sig, sig_len)` | 使用证书公钥验证签名 |
+| `tls_certificate::from_pem(cert_pem, key_pem, err)` | 从 PEM 证书 + PEM 私钥构造服务端证书（私钥支持 PKCS#8/PKCS#1/SEC1/[RFC 8410](https://www.rfc-editor.org/rfc/rfc8410)/加密 PEM） |
+| `tls_certificate::from_pem_file(cert_path, key_path, err)` | 从证书 / 私钥 PEM 文件构造 |
+| `tls_certificate::from_csr_pem(csr_pem, key_pem, err)` | 从 CSR + 私钥构造（握手时按 CSR 主体自动生成自签证书） |
+| `tls_certificate::from_csr_pem_file(csr_path, key_path, err)` | 从 CSR / 私钥 PEM 文件构造 |
 | `tls_certificate_manager::add_certificate(domain, cert)` | 添加域名对应的证书 |
 | `tls_certificate_manager::get_certificate(domain)` | 根据域名获取证书（支持通配降级） |
 | `tls_certificate_manager::get_default_certificate()` | 获取默认证书 |
+| `tls_trust_store` | 客户端信任库：CA 根证书集合（`from_pem` / `from_pem_file` / `from_system` 系统信任库） |
+| `tls_key_type_to_sig_alg(kt)` | KeyType → TLS 签名方案映射（from_pem 内部使用） |
 | `tls_parse_server_name(extensions, len)` | 从扩展中解析 SNI 域名 |
 
 ## 11. 会话状态

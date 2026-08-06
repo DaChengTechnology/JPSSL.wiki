@@ -2,7 +2,7 @@
 
 所有头文件位于 `include/` 目录，命名空间为 `jpssl`（部分 API 为全局函数，见各头文件）。
 
-## AES
+## AES（[FIPS 197](https://csrc.nist.gov/publications/detail/fips/197/final)）
 
 头文件：`include/aes.hpp`
 
@@ -20,12 +20,12 @@ aes_gcm_encrypt(ctx, iv, 12, plaintext, aad, ct, tag);
 
 - **ECB**：单块 / 批量加密
 - **CBC**：PKCS#7 填充（`aes_cbc_encrypt` / `aes_cbc_decrypt`）
-- **GCM**：AEAD 认证加密（软件 / AVX2 / AVX512 VAES 自动分派，`aes_gcm_auto.cpp`）
-- **CCM**：AEAD 认证加密（`include/aes_ccm.hpp`）
+- **GCM**：AEAD 认证加密（[NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38d/final)，软件 / AVX2 / AVX512 VAES 自动分派，`aes_gcm_auto.cpp`）
+- **CCM**：AEAD 认证加密（[NIST SP 800-38C](https://csrc.nist.gov/pubs/sp/800/38c/final)，`include/aes_ccm.hpp`）
 
 硬件加速：AES-NI + PCLMULQDQ（GCM GHASH）；AVX512 VAES GCM 8 路并行。
 
-### GHASH / GF(2^128)（GCM 认证核心，可单独使用）
+### GHASH / GF(2^128)（GCM 认证核心，见 [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38d/final)，可单独使用）
 
 ```cpp
 uint8_t H[16], S[16];              // H = AES_encrypt(K, 0^128)
@@ -47,14 +47,14 @@ gcm_ghash(H, aad, ciphertext, S);
 
 底层原语 `gf128_mul`（PCLMULQDQ 加速的 GF(2^128) 乘法，NIST 大端序约定）同样公开，可用于自定义认证构造。
 
-## ChaCha20-Poly1305
+## ChaCha20-Poly1305（[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439)）
 
 头文件：`include/chacha20_poly1305.hpp`
 
 ```cpp
 #include "chacha20_poly1305.hpp"
 
-// AEAD 加密（RFC 8439）
+// AEAD 加密（[RFC 8439](https://www.rfc-editor.org/rfc/rfc8439)）
 chacha20_poly1305_encrypt(key, nonce, plaintext, aad, ct, tag);
 
 // 纯流加密（ChaCha20 keystream XOR）
@@ -63,7 +63,7 @@ chacha20_stream_xor(key, nonce, input, output);
 
 硬件加速：AVX2 / AVX-512 多块并行（`chacha20_avx2.cpp` / `chacha20_avx512.cpp`），Poly1305 有 AVX2 路径（`poly1305_avx2.cpp`）。
 
-## SM4（GM/T 0002-2012）
+## SM4（[GM/T 0002-2012](https://www.oscca.gov.cn/)）
 
 头文件：`include/sm4.hpp`、`include/sm4_gcm.hpp`、`include/sm4_ccm.hpp`
 
@@ -88,7 +88,7 @@ auto ct = sm4_cbc_encrypt(&ctx, iv, std::span<const uint8_t>(msg, len));
 auto pt = sm4_cbc_decrypt(&ctx, iv, std::span<const uint8_t>(ct));
 ```
 
-### SM4-GCM AEAD
+### SM4-GCM AEAD（[NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38d/final) 框架，SM4 见 [GM/T 0002](https://www.oscca.gov.cn/)）
 
 ```cpp
 #include "sm4_gcm.hpp"
@@ -109,9 +109,9 @@ bool ok = sm4_gcm_decrypt(&ctx, iv, 12,
     tag, 16, recovered);
 ```
 
-SM4-GCM 遵循 NIST SP 800-38D，GHASH 使用 PCLMULQDQ 快速路径（`sm4_gcm_dispatch.cpp` 自动分派），修复了非 96 位 IV 的 J0 构造（与 NIST SP 800-38D 一致）。
+SM4-GCM 遵循 [NIST SP 800-38D](https://csrc.nist.gov/pubs/sp/800/38d/final)，GHASH 使用 PCLMULQDQ 快速路径（`sm4_gcm_dispatch.cpp` 自动分派），修复了非 96 位 IV 的 J0 构造（与 NIST SP 800-38D 一致）。
 
-### SM4-CCM AEAD
+### SM4-CCM AEAD（[NIST SP 800-38C](https://csrc.nist.gov/pubs/sp/800/38c/final) 框架，SM4 见 [GM/T 0002](https://www.oscca.gov.cn/)）
 
 ```cpp
 #include "sm4_ccm.hpp"
@@ -132,7 +132,7 @@ bool ok = sm4_ccm_decrypt(&ctx, nonce, 12,
     tag, 16, recovered);
 ```
 
-## Base64（RFC 4648）
+## Base64（[RFC 4648](https://www.rfc-editor.org/rfc/rfc4648)）
 
 头文件：`include/base64.hpp`
 

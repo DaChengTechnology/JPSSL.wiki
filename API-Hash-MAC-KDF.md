@@ -1,6 +1,6 @@
 # 哈希 / MAC / KDF API
 
-## SHA-1
+## SHA-1（[FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/final)）
 
 头文件：`include/sha1.hpp`
 
@@ -23,7 +23,7 @@ uint8_t outs[16][20];
 sha1_batch(msgs, len, &outs[0][0], 16);   // AVX-512 16 路 > AVX2 8 路 > 标量
 ```
 
-## SHA-256
+## SHA-256（[FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/final)）
 
 头文件：`include/sha256.hpp`
 
@@ -37,7 +37,7 @@ uint8_t digest[32]; sha256_final(&ctx, digest);
 
 硬件加速：SHA-NI（`sha256_sha_ni.cpp`，`__x86_64__ || _M_X64` 时编译）。
 
-## SHA-384 / SHA-512
+## SHA-384 / SHA-512（[FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/final)）
 
 头文件：`include/sha512.hpp`
 
@@ -54,7 +54,7 @@ std::string hex = sha512_hex(hash);          // "e718483d0ce769..."
 
 硬件加速：SSE4.1 SIMD 消息调度（`sha512_opt.cpp`）。
 
-## SHA3-256 / 384 / 512
+## SHA3-256 / 384 / 512（[FIPS 202](https://csrc.nist.gov/pubs/fips/202/final)）
 
 头文件：`include/sha3.hpp`
 
@@ -68,7 +68,7 @@ sha3_update(&ctx, data, len);
 uint8_t hash[64]; sha3_final(&ctx, hash);
 ```
 
-## SM3（GM/T 0004-2012）
+## SM3（[GM/T 0004-2012](https://www.oscca.gov.cn/)）
 
 头文件：`include/sm3.hpp`
 
@@ -87,7 +87,7 @@ std::string hex = sm3_hex(digest);
 
 性能：MSVC x64 下 `sm3_cf` 自动走 MASM 标量汇编（`src/sm3_win.asm`，64 轮全展开），8 KiB 吞吐约 390 MB/s；GCC/Clang 下使用 8 轮展开 + 常量折叠，吞吐与 OpenSSL 持平。
 
-## HMAC
+## HMAC（[RFC 2104](https://www.rfc-editor.org/rfc/rfc2104) / [FIPS 198-1](https://csrc.nist.gov/pubs/fips/198-1/final)）
 
 头文件：`include/hmac.hpp`
 
@@ -99,7 +99,7 @@ uint8_t mac384[48]; hmac_sha384(key, 48, msg, len, mac384);
 uint8_t mac_sm3[32]; hmac_sm3(key, 32, msg, len, mac_sm3);
 ```
 
-## HKDF
+## HKDF（[RFC 5869](https://www.rfc-editor.org/rfc/rfc5869)）
 
 头文件：`include/hkdf.hpp`
 
@@ -114,7 +114,7 @@ uint8_t okm[64]; hkdf_expand(prk, info, 8, okm, 64);
 uint8_t prk384[48]; hkdf_extract_sha384(salt, 16, ikm, 32, prk384);
 uint8_t okm384[64]; hkdf_expand_sha384(prk384, info, 8, okm384, 64);
 
-// SM3（用于 TLS 1.3 RFC 8998 国密套件）
+// SM3（用于 TLS 1.3 [RFC 8998](https://www.rfc-editor.org/rfc/rfc8998) 国密套件）
 uint8_t prk_sm3[32]; hkdf_extract_sm3(salt, 16, ikm, 32, prk_sm3);
 uint8_t okm_sm3[64]; hkdf_expand_sm3(prk_sm3, info, 8, okm_sm3, 64);
 ```

@@ -4,8 +4,8 @@
 
 JPSSL 提供两套证书透明实现：
 
-- **国际标准**：基于 RFC 6962，SHA-256 默克尔树 + ECDSA P-256（或 RSA-2048 PKCS#1 v1.5）签名；
-- **国密**：基于 RFC 6962 框架、以 SM2/SM3 替代 ECDSA/SHA-256（参考 GM/T《证书透明规范》草案）。
+- **国际标准**：基于 [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962)，SHA-256 默克尔树 + ECDSA P-256（或 RSA-2048 PKCS#1 v1.5）签名；
+- **国密**：基于 [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) 框架、以 SM2/SM3 替代 ECDSA/SHA-256（参考 GM/T《证书透明规范》草案）。
 
 ## 核心概念与功能
 
@@ -14,7 +14,7 @@ JPSSL 提供两套证书透明实现：
 - 叶哈希 / 节点哈希：`sm3_leaf_hash` / `sm3_node_hash`（SM3 变体），`sha256_leaf_hash` / `sha256_node_hash`（SHA-256 变体）
 - 树根：`merkle_root(leaf_hashes)`
 - 审计路径：`audit_path(leaf_index, tree_size)` + `verify_audit_path(...)`
-- 一致性证明：`consistency_proof(first, second)` + `verify_consistency(first, second, ...)`（按 RFC 9162 §2.1.4.2 实现）
+- 一致性证明：`consistency_proof(first, second)` + `verify_consistency(first, second, ...)`（按 [RFC 9162](https://www.rfc-editor.org/rfc/rfc9162) §2.1.4.2 实现）
 
 ### TLS 风格编解码
 
@@ -28,7 +28,7 @@ JPSSL 提供两套证书透明实现：
 - `ct_log(CtHashAlg::SHA256, CtSigAlg::ECDSA_P256, priv, pub)`：国际日志（SHA-256 默克尔树 + ECDSA P-256 签名）
 - `ct_log(rsa_crt_key, rsa_public_key)`：RSA 日志（SHA-256 + RSA-2048 PKCS#1 v1.5）
 
-日志接口（RFC 6962 风格）：
+日志接口（[RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) 风格）：
 
 ```cpp
 add_pre_chain / add_chain        // 提交证书或预证书

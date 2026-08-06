@@ -26,17 +26,17 @@ ctest --test-dir build-win --output-on-failure
 | `test_sha3` / `test_sha512` | SHA-3、SHA-384/512（OpenSSL 对比） |
 | `test_tls` | TLS 1.2/1.3 单元测试 |
 | `test_tls448` | TLS 1.3 X448/Ed448 握手测试（OpenSSL 对比） |
-| `test_tls_sm` | TLS 国密套件（RFC 8998）测试 |
+| `test_tls_sm` | TLS 国密套件（[RFC 8998](https://www.rfc-editor.org/rfc/rfc8998)）测试 |
 | `test_tls_socket` | TLS socket 封装层回环测试 |
 | `test_tls_stability` | TLS 稳定性 / 稳压测试（反复握手 + 数据传输，泄漏启发式检测） |
 | `test_tls_large_msg` | TLS 大消息自动分片 / 合并（16KiB 边界、64KiB 长度字段边界、256KiB、TLS 1.2、socket 端到端 128KiB） |
 | `test_x509` | X.509 v3 证书单元测试 |
 | `test_ct` | 证书透明（国密 + 国际）单元测试 |
-| `test_base64` | Base64（RFC 4648 向量、全长度随机往返、SIMD 交叉验证、非法输入，484 断言） |
-| `test_ed25519_rfc` / `test_ed448_rfc` | RFC 8032 向量（OpenSSL 对比） |
+| `test_base64` | Base64（[RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) 向量、全长度随机往返、SIMD 交叉验证、非法输入，484 断言） |
+| `test_ed25519_rfc` / `test_ed448_rfc` | [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032) 向量（OpenSSL 对比） |
 | `test_ed25519_debug` / `test_ed448_debug` | 调试测试 |
 | `test_ed25519_batch` / `test_ed448_batch` | 批量验签测试 |
-| `test_x25519_rfc` / `test_x448_rfc` / `test_x448_batch` | RFC 7748 向量与批量测试 |
+| `test_x25519_rfc` / `test_x448_rfc` / `test_x448_batch` | [RFC 7748](https://www.rfc-editor.org/rfc/rfc7748) 向量与批量测试 |
 | `test_x25519_ossl` | X25519 OpenSSL 对比 |
 | `test_ecdsa` | ECDSA 单元测试（OpenSSL 对比） |
 | `test_sm` | 国密 SM2/SM3/SM4 测试（OpenSSL 对比） |

@@ -218,9 +218,9 @@ TLS 的 ECDSA 此前只用于证书签名/握手认证（0x0403/0503/0603，Cert
 ECDHE 密钥交换仅支持 X25519/X448/curveSM2。本轮补齐：
 
 - **ECDHE 共享密钥 API**：`ecdsa_p256_ecdh` / `ecdsa_p384_ecdh`
-  （shared = X(priv·pub)，RFC 8446 §4.2.8.2 定义；与 OpenSSL `ECDH_compute_key` 对拍通过）；
+  （shared = X(priv·pub)，[RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) §4.2.8.2 定义；与 OpenSSL `ECDH_compute_key` 对拍通过）；
 - **命名组**：`NamedGroup::secp256r1(0x0017)` / `secp384r1(0x0018)`，客户端
-  `tls_session.ks_group` 设为对应组即启用；key_share 采用 RFC 8446 裸 x||y 格式
+  `tls_session.ks_group` 设为对应组即启用；key_share 采用 [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) 裸 x||y 格式
   （P-256 64B / P-384 96B，无 0x04 前缀）；
 - **服务端协商**：优先级 SM2 > secp256r1 > secp384r1 > X448 > X25519；
 - **测试**：TLS 1.3 完整握手（P-521 证书 + P-256/P-384 ECDHE）新增 20 项断言，
@@ -232,7 +232,7 @@ ECDHE 密钥交换仅支持 X25519/X448/curveSM2。本轮补齐：
 真正能拉开差距的是**批量/多缓冲**（multi-buffer）——把 N 条 ECDH 打包，块内共享求逆。本轮按第二种方案交付：
 
 - **批量 API**：`ecdsa_p256_ecdh_batch` / `ecdsa_p384_ecdh_batch`
-  （shared/priv/pub 连续数组；pub 为裸 x||y，与 RFC 8446 key_share 一致；count ≥ 1，内部按 16 条一块）；
+  （shared/priv/pub 连续数组；pub 为裸 x||y，与 [RFC 8446](https://www.rfc-editor.org/rfc/rfc8446) key_share 一致；count ≥ 1，内部按 16 条一块）；
 - **实现**：块内建 8n 个奇倍点表（Jacobian，仅 madd 不求逆）→ `batch_affine_many` 整批 1 次 Fermat 求逆
   → 各自 wNAF-5 → 输出再整批 1 次求逆。每 16 条仅 2 次求逆（逐条需 32 次）；Z==0 的异常点逐点回退保持正确性；
 - **验证**：test_ecdsa Test 19（批量 vs 逐条对拍 N=17 覆盖尾部块，P-256/P-384 全 PASS，

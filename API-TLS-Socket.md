@@ -2,9 +2,10 @@
 
 头文件：`include/tls_socket.hpp`，命名空间 `jpssl::tls`。
 
-在消息级 TLS API（`tls.hpp`）之上提供跨平台（Windows Winsock / Linux POSIX）的 **TLS-over-TCP** 封装：
+在消息级 TLS API（`tls.hpp`）之上提供跨平台（Windows Winsock / Linux POSIX）的 **TLS-over-TCP** 封装（TLS 1.3，[RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)）：
 
 - `tls_connection`：客户端 `connect(host, port, trust_store)` 或服务端 `server_handshake(cert_manager)` 完成 TLS 1.3 握手；`send` / `recv` 收发加密应用数据。
+- 客户端默认**只信任系统信任库**：不传 `trust_store`（或传 `nullptr`）时自动通过 `tls_trust_store::from_system()` 加载系统 CA bundle，对服务端证书链执行 x509 验证（含主机名匹配），验证失败或系统信任库不可用则握手失败。
 - `tls_listener`：`listen(port)` + `accept(conn, cert_manager)`，接受连接并自动完成服务端握手。
 - record 层自动处理半包 / 粘包、握手消息封装与加密 record 透传。
 
@@ -36,7 +37,9 @@ if (listener.accept(conn, cert_mgr)) {   // accept 内自动完成 TLS 1.3 服�
 
 ```cpp
 tls_connection conn;
-if (conn.connect("example.com", 443, &trust_mgr)) {  // 自动完成 TCP + TLS 1.3 客户端握手
+// 默认只信任系统信任库（无需显式 trust_store）：
+// 自动加载系统 CA bundle 并验证服务端证书链
+if (conn.connect("example.com", 443)) {
     conn.send("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n");
 
     std::vector<uint8_t> resp;
@@ -44,6 +47,11 @@ if (conn.connect("example.com", 443, &trust_mgr)) {  // 自动完成 TCP + TLS 1
         // resp 为完整应用消息（多条 record 已自动合并）
     }
 }
+
+// 也可显式指定自定义 CA 根：
+tls_trust_store trust = tls_trust_store::from_pem_file("ca.crt");
+tls_connection conn2;
+if (conn2.connect("example.com", 443, trust)) { /* ... */ }
 ```
 
 ## 成员一览
@@ -51,7 +59,8 @@ if (conn.connect("example.com", 443, &trust_mgr)) {  // 自动完成 TCP + TLS 1
 | 成员 | 说明 |
 |------|------|
 | `tls_socket_init(error)` | 初始化 socket 子系统（Windows 下执行一次 WSAStartup；POSIX 为空操作），`connect` / `listen` 内部会自动调用 |
-| `tls_connection::connect(host, port, trust_store, error)` | 客户端：TCP 连接 + TLS 1.3 握手。`trust_store` 可选，包含按 SNI 名称查找的服务器证书（校验 CertificateVerify） |
+| `tls_connection::connect(host, port, trust_store, error)` | 客户端：TCP 连接 + TLS 1.3 握手。默认（`trust_store == nullptr`）只信任系统信任库（`tls_trust_store::from_system()`）；传 `tls_certificate_manager*` 保持按 SNI 查找预期证书的旧行为 |
+| `tls_connection::connect(host, port, trust, error)` | 客户端：TCP 连接 + TLS 1.3 握手，按 `tls_trust_store&`（自定义 CA 根）验证服务端证书链 |
 | `tls_connection::server_handshake(cert_manager, error)` | 服务端：对已建立的 TCP 连接执行 TLS 1.3 握手（通常由 `accept` 调用） |
 | `tls_connection::send(data, len, error)` | 发送应用数据，自动按 ≤16KiB 分片为多条 TLS record |
 | `tls_connection::recv(out, error)` | 读取应用数据，同一突发到达的多条 record 自动合并后一次返回 |
@@ -127,9 +136,11 @@ ex.run();                             // 驱动：poll 就绪并恢复挂起协�
 - `co_send` / `co_recv` 语义与 `send` / `recv` 一致（自动分片/合并 record、跳过 NewSessionTicket）；使用前需 `set_nonblocking(true)` 并 `attach_co_executor(&ex)`。
 - 可选增强：通过绑定的协程线程池（需 `threadpool` submodule）可使协程体并行运行在线程池工作线程上，相关内容在独立功能分支维护。
 
-## 注意
+## 客户端验证
 
-客户端握手校验依赖调用方提供的 `tls_certificate_manager`（按 SNI 名称查找预期服务器证书并校验 CertificateVerify），完整证书链 / CT 校验由上层自行完成。
+- **默认（推荐）**：只信任系统信任库中的 CA 根证书（`tls_trust_store::from_system()`，自动探测 `SSL_CERT_FILE` 环境变量与常见系统路径），对服务端证书链执行 x509 验证，含叶子证书主机名匹配。
+- **显式自定义信任库**：`tls_trust_store::from_pem` / `from_pem_file` 加载自管 CA 根后传入 `connect`。
+- **兼容旧行为**：传 `tls_certificate_manager*` 时按 SNI 名称查找预期服务器证书校验 CertificateVerify。
 
 ## 相关示例
 
