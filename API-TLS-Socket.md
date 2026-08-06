@@ -2,7 +2,7 @@
 
 头文件：`include/tls_socket.hpp`，命名空间 `jpssl::tls`。
 
-在消息级 TLS API（`tls.hpp`）之上提供跨平台（Windows Winsock / Linux POSIX）的 **TLS-over-TCP** 封装（TLS 1.3，[RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)）：
+在消息级 TLS API（`tls.hpp`）之上提供跨平台（Windows Winsock / Linux POSIX）的 socket 封装（TLS 1.3，[RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)）：TCP 流式连接 + UDP 数据报，并支持托管调用方已创建的外部 fd。
 
 - `tls_connection`：客户端 `connect(host, port, trust_store)` 或服务端 `server_handshake(cert_manager)` 完成 TLS 1.3 握手；`send` / `recv` 收发加密应用数据。
 - 客户端默认**只信任系统信任库**：不传 `trust_store`（或传 `nullptr`）时自动通过 `tls_trust_store::from_system()` 加载系统 CA bundle，对服务端证书链执行 x509 验证（含主机名匹配），验证失败或系统信任库不可用则握手失败。
@@ -67,6 +67,16 @@ if (conn2.connect("example.com", 443, trust)) { /* ... */ }
 | `tls_connection::close()` / `is_open()` | 关闭连接 / 连接状态 |
 | `tls_connection::session()` | 访问底层 `tls_session`（套件、密钥、序列号等） |
 | `tls_connection::native()` | 原生 socket 句柄 |
+| `tls_connection::attach(fd, take_ownership, error)` | 托管外部 socket 句柄（TCP 已连接 / accept 出的连接 / UDP 已 connect 或已 bind）；`take_ownership=false` 借用模式：`close()` 不关闭、不 shutdown 外部句柄 |
+| `tls_connection::client_handshake(host, trust, error)` | 在已托管 socket（`attach` 之后）上执行客户端握手，不建立传输连接；信任语义与 `connect` 一致 |
+| `tls_connection::owns_socket()` | 是否持有外部句柄所有权（`close()` 时是否关闭底层 fd） |
+| `tls_connection::set_datagram_mode(enable, error)` | 数据报模式（UDP 链接）开关；`attach` 对 `SOCK_DGRAM` 自动启用，`enable=true` 要求底层为 UDP socket |
+| `tls_connection::is_datagram()` | 是否数据报模式 |
+| `tls_listener::attach(fd, take_ownership, error)` | 托管外部监听 socket（TCP 已 listen / UDP 已 bind，自动检测） |
+| `tls_listener::owns_socket()` | 是否持有外部句柄所有权 |
+| `tls_listener::is_udp()` | 是否 UDP 监听器 |
+| `tls_listener::listen_udp(port, addr, error)` | UDP 链接：绑定 UDP 端口等待客户端握手（数据报模式） |
+| `tls_listener::accept_udp(conn, cert_mgr, error)` | 接收一个 UDP 客户端并完成服务端握手（监听 socket 转交给 `conn`） |
 | `tls_listener::listen(port, bind_addr, error)` | 监听端口（默认 `0.0.0.0`） |
 | `tls_listener::accept(conn, cert_manager, error)` | 接受连接并自动完成服务端握手 |
 | `tls_listener::close()` | 关闭监听 socket |
@@ -79,6 +89,59 @@ if (conn2.connect("example.com", 443, trust)) { /* ... */ }
 | `tls_connection::co_send(data, len, error)` | 协程发送：写缓冲暂满时协程挂起，可写后由执行器恢复 |
 | `tls_connection::co_recv(out, error)` | 协程接收：语义与 `recv()` 一致，无数据时挂起等待可读 |
 | `tls_co_executor::run_once(ms)` / `run(ms)` | 驱动协程执行器：poll 就绪 + 恢复挂起协程 |
+
+## 外部 fd 托管
+
+`tls_connection` / `tls_listener` 均可托管调用方已创建的外部 socket 句柄（事件循环 / epoll / 自建连接等场景），并可选择是否持有句柄所有权：
+
+```cpp
+// 客户端：手动建立 TCP 连接后托管，再在已有 socket 上做 TLS 握手
+int fd = socket(AF_INET, SOCK_STREAM, 0);
+connect(fd, ...);                       // 调用方自己建连
+tls_connection conn;
+conn.attach(fd, /*take_ownership=*/true, &err);
+conn.client_handshake("example.com", &trust, &err);  // 不重建 TCP
+conn.send("GET / HTTP/1.1\r\n\r\n", &err);
+
+// 借用模式：close() 不关闭外部 fd，生命周期由调用方管理
+tls_connection borrowed;
+borrowed.attach(fd, false, &err);       // owns_socket() == false
+borrowed.server_handshake(cert_mgr, &err);
+borrowed.close();                        // fd 仍有效，调用方自行释放
+```
+
+## UDP 链接（数据报模式）— ⚠️ 非标准，存在缺陷，仅限自研两端互通
+
+`tls_connection` 支持在 UDP 上承载 TLS（数据报模式）：每条 TLS record（含握手消息）封装为一个 UDP 数据报发送——UDP 发送是原子的，整包成功或失败；`send()` 对大消息自动分片为多个数据报，`recv()` 自动合并还原。
+
+```cpp
+// 服务端：绑定 UDP 端口，接收首个 ClientHello 后固定对端并完成握手
+tls_listener udp_listener;
+udp_listener.listen_udp(8443, "0.0.0.0", &err);
+tls_connection conn;
+udp_listener.accept_udp(conn, cert_mgr, &err);   // 监听 socket 转交给 conn
+conn.send("hello over udp", &err);
+
+// 客户端：手动创建已 connect 的 UDP socket 后托管
+int ufd = socket(AF_INET, SOCK_DGRAM, 0);
+connect(ufd, ...);                      // 固定服务端地址
+tls_connection client;
+client.attach(ufd, true, &err);         // 自动检测 SOCK_DGRAM -> 数据报模式
+client.client_handshake("example.com", &trust, &err);
+std::vector<uint8_t> resp;
+client.recv(resp, &err);
+```
+
+### ⚠️ 已知缺陷（与标准 DTLS / QUIC 不互通）
+
+本数据报模式是**自研的简化封装，不是标准 DTLS，也不是 QUIC**：
+
+- **非标准协议，无互操作性**：报文格式与 `DTLS`（[RFC 6347](https://www.rfc-editor.org/rfc/rfc6347) / [RFC 9147](https://www.rfc-editor.org/rfc/rfc9147)）和 `QUIC`（[RFC 9000](https://www.rfc-editor.org/rfc/rfc9000)）完全不同，无法与 OpenSSL、Wireshark、浏览器等标准实现互通，仅限本库客户端与服务端之间使用。
+- **无抗 DoS 机制**：缺少 DTLS 的 `HelloVerifyRequest` 无状态 cookie，服务端对任意伪造源地址的 ClientHello 都会建立会话状态。
+- **无握手分片 / 重传 / 乱序重组**：握手消息不按 `message_seq` 分片编号，无 flight 超时重传；UDP 丢包（尤其大证书链跨多个数据报时）直接导致握手失败，由调用方重试整个握手。
+- **无防重放**：应用数据记录不带 epoch/sequence 滑动窗口，重放的旧数据报会被当作新数据接受。
+
+**未来计划**：后续版本将实现标准 `DTLS 1.2/1.3`（[RFC 6347](https://www.rfc-editor.org/rfc/rfc6347) / [RFC 9147](https://www.rfc-editor.org/rfc/rfc9147)，含 cookie、握手分片/重传/乱序重组、防重放）以及 `QUIC + HTTP/3`（[RFC 9000](https://www.rfc-editor.org/rfc/rfc9000) / [RFC 9114](https://www.rfc-editor.org/rfc/rfc9114)），届时本数据报模式将被标准协议取代。在此之前，UDP 场景请评估上述缺陷，并优先考虑使用 TCP + TLS 或标准 DTLS 实现。
 
 ## 非阻塞模式（事件循环）
 

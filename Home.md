@@ -10,7 +10,7 @@
 - **证书**：X.509 v3 DER / PEM 编解码、自签名证书、证书链验证（[RFC 5280](https://www.rfc-editor.org/rfc/rfc5280)），支持 RSA / Ed25519 / Ed448 / ECDSA / SM2 五种密钥类型；私钥（PKCS#8/PKCS#1/SEC1/加密 PEM）与 CSR（PKCS#10）读取
 - **TLS**：TLS 1.2（[RFC 5246](https://www.rfc-editor.org/rfc/rfc5246)）与 TLS 1.3（[RFC 8446](https://www.rfc-editor.org/rfc/rfc8446)）完整握手、0-RTT / PSK 会话恢复、SNI 多证书管理、**[RFC 8998 国密套件](https://www.rfc-editor.org/rfc/rfc8998)**（TLS_SM4_GCM_SM3 + SM2）
 - **证书透明（CT）**：基于 [RFC 6962](https://www.rfc-editor.org/rfc/rfc6962) 的国际 CT（SHA-256 + ECDSA P-256 / RSA）与国密 CT（SM3 + SM2，参考 GM/T 草案）
-- **工具链**：`jpssl-cert` 证书命令行工具、`jpssl-crypt` 加解密命令行工具、TLS-over-TCP socket 封装层、HTTPS + CT 示例
+- **工具链**：`jpssl-cert` 证书命令行工具、`jpssl-crypt` 加解密命令行工具、TLS socket 封装层（TCP + UDP 数据报、支持外部 fd 托管）、HTTPS + CT 示例
 - **性能**：运行时 CPU 特性检测自动分派（AES-NI / AVX2 / AVX-512 / SHA-NI / BMI2+ADX），多数算法在基准中与 OpenSSL 持平或反超
 
 ## 开始使用
