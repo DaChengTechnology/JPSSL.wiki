@@ -61,6 +61,71 @@ if (conn.connect("example.com", 443, &trust_mgr)) {  // 自动完成 TCP + TLS 1
 | `tls_listener::listen(port, bind_addr, error)` | 监听端口（默认 `0.0.0.0`） |
 | `tls_listener::accept(conn, cert_manager, error)` | 接受连接并自动完成服务端握手 |
 | `tls_listener::close()` | 关闭监听 socket |
+| `tls_connection::set_nonblocking(enable, error)` | 设置/取消非阻塞模式（可在 `connect` 之前调用）；非阻塞下 `send`/`recv` 遇 EAGAIN 立即返回 `false` + would-block |
+| `tls_connection::would_block()` | 最近一次 I/O 是否因资源暂不可用而返回（仅非阻塞模式） |
+| `tls_connection::wait_readable(ms)` / `wait_writable(ms)` | 等待 socket 可读 / 可写（事件循环用，`ms < 0` 无限等待） |
+| `tls_connection::set_handshake_timeout(ms)` | 握手阶段有界等待超时（默认 30000 ms） |
+| `tls_listener::set_nonblocking(enable, error)` | 监听 socket 非阻塞；`accept` 出的连接继承非阻塞状态 |
+| `tls_connection::attach_co_executor(ex)` | 绑定协程执行器（`co_send`/`co_recv` 前置） |
+| `tls_connection::co_send(data, len, error)` | 协程发送：写缓冲暂满时协程挂起，可写后由执行器恢复 |
+| `tls_connection::co_recv(out, error)` | 协程接收：语义与 `recv()` 一致，无数据时挂起等待可读 |
+| `tls_co_executor::run_once(ms)` / `run(ms)` | 驱动协程执行器：poll 就绪 + 恢复挂起协程 |
+
+## 非阻塞模式（事件循环）
+
+`tls_connection` / `tls_listener` 支持非阻塞模式，便于单线程事件循环复用同一线程服务大量连接：
+
+```cpp
+tls_listener listener;
+listener.listen(443, "0.0.0.0");
+listener.set_nonblocking(true);          // 无连接时 accept 返回 would-block
+
+for (;;) {
+    tls_connection conn;
+    if (!listener.accept(conn, cert_mgr)) {
+        if (listener.would_block()) { listener.wait_readable(100); continue; }
+        break;                           // 真实错误
+    }
+    // accept 出的连接继承非阻塞状态
+    std::vector<uint8_t> msg;
+    if (!conn.recv(msg)) {
+        if (conn.would_block()) { conn.wait_readable(100); continue; }
+        break;
+    }
+    if (!conn.send("HTTP/1.1 200 OK\r\n\r\n")) {
+        if (conn.would_block()) conn.wait_writable(100);
+    }
+}
+```
+
+- `set_nonblocking(true)` 可在 `connect` / `listen` 之前调用；非阻塞 `connect` 走 `EINPROGRESS` + poll 等待可写 + `SO_ERROR` 检查。
+- `send()` / `recv()` 遇 `EAGAIN/EWOULDBLOCK` 立即返回 `false`（连接保持打开），配合 `would_block()` + `wait_readable()` / `wait_writable()` 重试。
+- 握手阶段为有界等待（`set_handshake_timeout`，默认 30 秒），不会永久阻塞。
+
+## 协程 I/O（C++20）
+
+应用数据收发可写成协程：`co_send` / `co_recv` 在 socket 暂不可用时挂起，由执行器 `tls_co_executor` 在可读 / 可写时恢复，不阻塞任何线程：
+
+```cpp
+tls_co_executor ex;                   // 单线程 poll 驱动执行器，多连接共享
+
+tls_connection conn;
+conn.set_nonblocking(true);
+conn.attach_co_executor(&ex);
+
+tls_co_task<void> session() {         // 顶层协程任务（由持有者析构清理）
+    bool ok = co_await conn.co_send("GET / HTTP/1.1\r\n\r\n");
+    std::vector<uint8_t> resp;
+    co_await conn.co_recv(resp);
+}
+auto task = session();
+ex.run();                             // 驱动：poll 就绪并恢复挂起协程
+```
+
+- `tls_co_task<T>`：泛型协程任务（热启动 + 对称转换，零外部依赖）。
+- `tls_co_executor`：单线程 poll 驱动执行器，多个连接共享；`run_once()` / `run()` 在 socket 就绪时恢复挂起协程。
+- `co_send` / `co_recv` 语义与 `send` / `recv` 一致（自动分片/合并 record、跳过 NewSessionTicket）；使用前需 `set_nonblocking(true)` 并 `attach_co_executor(&ex)`。
+- 可选增强：通过绑定的协程线程池（需 `threadpool` submodule）可使协程体并行运行在线程池工作线程上，相关内容在独立功能分支维护。
 
 ## 注意
 
@@ -68,4 +133,7 @@ if (conn.connect("example.com", 443, &trust_mgr)) {  // 自动完成 TCP + TLS 1
 
 ## 相关示例
 
-- [HTTPS + 证书透明示例](Certificate-Transparency)：`examples/https/` 的服务器与客户端基于本封装层实现，演示完整 HTTP 消息往返与 CT 审计端点。
+- [HTTPS + 证书透明示例](Certificate-Transparency)
+- [非阻塞 socket 示例](https://git.jphc.cn/lvshicheng/jpssl/-/tree/main/examples/tls_socket)：`nonblocking_echo` — 非阻塞监听 + 收发事件循环回环
+- [协程 I/O 示例](https://git.jphc.cn/lvshicheng/jpssl/-/tree/main/examples/tls_socket)：`coroutine_echo` — 双端协程回环
+：`examples/https/` 的服务器与客户端基于本封装层实现，演示完整 HTTP 消息往返与 CT 审计端点。

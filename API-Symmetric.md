@@ -24,7 +24,6 @@ aes_gcm_encrypt(ctx, iv, 12, plaintext, aad, ct, tag);
 - **CCM**：AEAD 认证加密（`include/aes_ccm.hpp`）
 
 硬件加速：AES-NI + PCLMULQDQ（GCM GHASH）；AVX512 VAES GCM 8 路并行。
-
 ### GHASH / GF(2^128)（GCM 认证核心，可单独使用）
 
 ```cpp
@@ -46,6 +45,7 @@ gcm_ghash(H, aad, ciphertext, S);
 ```
 
 底层原语 `gf128_mul`（PCLMULQDQ 加速的 GF(2^128) 乘法，NIST 大端序约定）同样公开，可用于自定义认证构造。
+
 
 ## ChaCha20-Poly1305
 
