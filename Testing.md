@@ -108,17 +108,19 @@ LD_LIBRARY_PATH=/usr/local/musa/lib ./jpssl-test
 
 ## 持续集成
 
-仓库包含两个 GitHub Actions 工作流：
+GitHub Actions 共 7 个工作流，覆盖桌面、移动与嵌入式平台；除 Linux / Windows 运行
+全量 `ctest` 外，iOS / macOS / Android / HarmonyOS 均为构建 + 产物校验。
 
-### `.github/workflows/ci.yml`（Linux）
+| 工作流 | 平台 | 内容 |
+|--------|------|------|
+| `ci.yml` | x86_64 Linux | Release 构建 + 全量 `ctest`；benchmarks 编译验证 |
+| `arm-linux.yml` | ARM64 Linux | `ubuntu-24.04-arm` 原生构建 + 全量 `ctest`；aarch64-linux-gnu 交叉编译 + 产物校验 |
+| `windows.yml` | Windows x64 MSVC | Release 构建 + `ctest`（OpenSSL 可选，未安装时对比测试自动跳过）；benchmarks 编译验证 |
+| `ios.yml` | macOS + Xcode | `ios/build-xcframework.sh` 构建 `JPSsl.xcframework` + Swift 编译冒烟 |
+| `macos.yml` | macOS arm64（Apple Silicon） | `macos/build.sh` 构建 dylib/.so/.a + `JPSslC.framework`，`lipo`/`codesign` 校验 + C 冒烟测试 |
+| `android.yml` | ubuntu + Android SDK | JDK 17 + Gradle 8.5 + NDK r26b，`assembleRelease` 产出 AAR，校验 `jni/arm64-v8a/libjpssl.so` |
+| `ohos.yml` | ubuntu + OpenHarmony 6.1 SDK | `cmake/toolchains/ohos.cmake` 交叉编译 arm64-v8a，校验 `libjpssl_cpu.a/.so` |
 
-- **build-test**：`ubuntu-latest` 上安装 `build-essential cmake libssl-dev`，Release 构建后运行 `ctest --output-on-failure`
-- **bench**：`-DJP_ENABLE_BENCH=ON` 仅验证所有基准目标可编译（MUSA OFF 时 GPU 段由 `JP_MUSA` 守卫跳过）
-
-### `.github/workflows/windows.yml`（Windows MSVC）
-
-- 通过 choco 安装 OpenSSL（失败仅警告，对比测试自动跳过）
-- **build-test**：Visual Studio 2022 x64 配置 + Release 构建，`ctest -E bench`（排除计时敏感的基准）
-- **bench**：安装 OpenSSL 后 `-DJP_ENABLE_BENCH=ON` 构建基准（只编译不运行）
+各平台构建命令与产物详见 [平台构建（iOS / macOS / Android / HarmonyOS）](Platform-Builds)。
 
 另有 `.gitlab-ci.yml` 支持 GitLab CI。

@@ -82,3 +82,9 @@ cmake -B build -DJP_ENABLE_BENCH=ON
 - **OpenSSL**（可选，仅 OpenSSL 对比测试 / 基准需要；未安装时自动跳过）
 - **MUSA SDK** 4.3.0+（可选，实验性 GPU 加速，默认关闭，仅 Linux）
 - **x86_64**（AES-NI / AVX2 / AVX512，可选）
+
+## 移动端 / 桌面端平台构建
+
+iOS（XCFramework）、macOS（dylib/.so/framework）、Android（AAR）与
+HarmonyOS / OpenHarmony（.a/.so）的一键构建脚本与产物说明见
+[平台构建（iOS / macOS / Android / HarmonyOS）](Platform-Builds)。

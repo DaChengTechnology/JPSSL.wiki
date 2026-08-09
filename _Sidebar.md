@@ -6,6 +6,7 @@
 - [快速开始](Getting-Started)
 - [构建选项与产物](Build-Options)
 - [命令行工具](Command-Line-Tools)
+- [平台构建](Platform-Builds)
 
 ### API 参考
 

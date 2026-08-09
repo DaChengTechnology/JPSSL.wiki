@@ -13,6 +13,7 @@
 - **证书透明（CT）**：基于 RFC 6962 的国际 CT（SHA-256 + ECDSA P-256 / RSA）与国密 CT（SM3 + SM2，参考 GM/T 草案）
 - **工具链**：`jpssl-cert` 证书命令行工具、`jpssl-crypt` 加解密命令行工具、TLS-over-TCP socket 封装层、HTTPS + CT 示例
 - **性能**：运行时 CPU 特性检测自动分派（AES-NI / AVX2 / AVX-512 / SHA-NI / BMI2+ADX），多数算法在基准中与 OpenSSL 持平或反超
+- **平台支持**：Linux（x86_64 / ARM64）、Windows x64（MSVC）、macOS arm64、iOS 13+（arm64 XCFramework）、Android（arm64-v8a AAR）、HarmonyOS / OpenHarmony（arm64-v8a .so）
 
 ## 开始使用
 

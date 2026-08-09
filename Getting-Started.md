@@ -8,7 +8,8 @@
 | CMake | 3.20+ | 构建系统 |
 | OpenSSL | 可选 | 仅部分测试 / 基准的对比目标需要，库本身不依赖 |
 | MUSA SDK | 4.3.0+（可选） | 实验性 GPU 加速，默认关闭，仅 Linux |
-| 硬件 | x86_64 | AES-NI / AVX2 / AVX-512 / SHA-NI / BMI2+ADX 可选 |
+| 硬件 | x86_64（桌面） | AES-NI / AVX2 / AVX-512 / SHA-NI / BMI2+ADX 可选；ARM64 走 NEON/crypto 路径 |
+| 平台 | Linux / Windows / macOS / iOS / Android / HarmonyOS | 各平台构建见 [平台构建](Platform-Builds) |
 
 ## Linux / macOS 构建
 
