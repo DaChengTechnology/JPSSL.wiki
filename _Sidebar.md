@@ -3,6 +3,7 @@
 ### 入门
 
 - [首页](Home)
+- [新手引导](Beginner-Guide)
 - [快速开始](Getting-Started)
 - [构建选项与产物](Build-Options)
 - [命令行工具](Command-Line-Tools)

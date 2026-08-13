@@ -17,6 +17,7 @@
 
 ## 开始使用
 
+- [新手引导](Beginner-Guide) — 面向新手的完整入门路线：构建、第一个程序、常见问题
 - [快速开始](Getting-Started) — 环境要求、Linux / Windows 构建、安装与链接
 - [构建选项与产物](Build-Options) — CMake 选项、静态/动态库、平台差异
 - [命令行工具](Command-Line-Tools) — `jpssl-cert` 与 `jpssl-crypt` 用法
