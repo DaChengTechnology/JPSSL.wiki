@@ -17,7 +17,7 @@
 - [非对称加密 API](API-Asymmetric)
 - [X.509 证书 API](API-X509)
 - [TLS API](API-TLS)
-- [TLS socket 封装层](API-TLS-Socket)
+- [TLS socket 封装层](API-TLS-Socket) — 含跳过证书认证与 kTLS
 - [证书透明（CT）](Certificate-Transparency)
 
 ### 进阶
@@ -26,6 +26,12 @@
 - [性能基准](Benchmarks)
 - [测试与 CI](Testing)
 - [ECDSA 性能与 SIMD 可行性](ECDSA-SIMD-Feasibility)
+
+### 文章
+
+- [把吞吐量抠到极限](知乎推广文章)
+- [jpssl 支持 C++11](知乎文章-C++11兼容)
+- [测试方法、基准对比与互通实战](知乎文章-测试对比互通)
 
 ### 外部链接
 

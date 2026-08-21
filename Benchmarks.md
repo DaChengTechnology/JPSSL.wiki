@@ -43,6 +43,7 @@ cmake --build build
 | SM4 ECB / GCM | 吞吐均反超 OpenSSL 约 1.2–1.3× |
 | SM4-GCM GHASH | PCLMULQDQ 快速路径 |
 | RSA CRT 解密 | 半尺寸汇编 + OpenMP 双线程，2048/4096 解密提速 1.5–1.7× |
+| RSA CRT 私钥签名 | PKCS#1 完整私钥自动携带 CRT 参数，RSA-2048 私钥签名 2186ms → 3ms、PSS 2436ms → 1ms（1.1.9） |
 | Base64 | AVX2 编码约 21–22 GB/s、解码约 17 GB/s（vs 标量编码约 3 GB/s、解码约 0.2 GB/s） |
 
 ## 说明

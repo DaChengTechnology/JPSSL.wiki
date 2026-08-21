@@ -356,3 +356,44 @@ bool s_ok = tls_server_decrypt(server, client_record.data(),
 | `tls_session::psk_valid` / `psk_identity` / `psk_value` | PSK 恢复会话状态（0-RTT） |
 | `tls_session::client_early_write_key` / `client_early_write_iv` | 0-RTT 早数据加密密钥和 IV |
 | `tls_session::early_data_accepted` | 服务端是否接受了 0-RTT 早数据 |
+
+## 12. kTLS（内核 TLS）
+
+`include/ktls.hpp` 在消息级 TLS API 之上提供 **Linux 内核 TLS（kTLS）记录层卸载**：
+握手（`tls_handshake` / `tls_connection`）仍在用户态完成后，把会话密钥导出并交给
+内核（`TCP_ULP "tls"`），此后该 fd 上的应用数据以明文读写，由内核负责 record
+封装与加解密。
+
+```cpp
+#include "ktls.hpp"
+using namespace jpssl::tls;
+
+// 1) 检测支持（仅 Linux 内核 >= 4.13 且开启 CONFIG_TLS）
+if (ktls_is_supported() != ktls_result::ok) { /* 平台/内核不支持，走用户态即可 */ }
+
+// 2) 握手完成后导出密钥材料
+ktls_params params;
+ktls_result r = ktls_export_params(session, params);   // session 为 tls_session
+if (r != ktls_result::ok) { /* 握手中 / 套件不支持等 */ }
+
+// 3) 在已连接、已握手的 TCP fd 上启用内核 TLS
+std::string err;
+r = ktls_enable(params, fd, &err);
+if (r == ktls_result::ok) {
+    send(fd, "GET / HTTP/1.1\r\n\r\n", ...);   // 明文直通：内核负责加解密
+}
+```
+
+| API | 说明 |
+|------|------|
+| `ktls_result ktls_is_supported()` | 检测当前系统是否支持 kTLS |
+| `ktls_result ktls_export_params(const tls_session& s, ktls_params& out)` | 从已握手完成的 `tls_session` 导出 TX/RX 密钥（`ktls_params`：key/iv/salt/rec_seq、版本与套件） |
+| `ktls_result ktls_enable(const ktls_params& p, int fd, std::string* error)` | 在 TCP fd 上启用内核 TLS；成功后 fd 进入明文直通模式 |
+
+`ktls_result`：`ok` / `unsupported` / `not_stream` / `invalid_params` /
+`handshake_pending` / `cipher_unsupported` / `syscall_failed`。
+覆盖 TLS 1.2/1.3 的 AES-GCM-128/256、ChaCha20-Poly1305、AES-CCM、SM4-GCM/CCM
+套件映射；不支持时优雅降级。
+
+> socket 封装层用户可直接用 `tls_connection::enable_ktls()` / `ktls_active()`，
+> 见 [TLS socket 封装层](API-TLS-Socket)。

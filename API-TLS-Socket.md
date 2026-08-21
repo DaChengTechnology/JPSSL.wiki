@@ -54,6 +54,16 @@ tls_connection conn2;
 if (conn2.connect("example.com", 443, trust)) { /* ... */ }
 ```
 
+### 跳过对端证书认证
+
+自签证书 / 内网测试环境可用 `set_skip_verify(true)` 关闭对端证书认证：仅跳过证书链验证、主机名匹配与服务端 CertificateVerify 校验，TLS 握手与密钥交换照常进行，连接仍可加密收发数据（默认 `false`）：
+
+```cpp
+tls_connection conn;
+conn.set_skip_verify(true);             // 跳过对端证书认证（默认 false）
+if (conn.connect("example.com", 443)) { /* 不验证证书链，直接建立加密连接 */ }
+```
+
 ## 成员一览
 
 | 成员 | 说明 |
@@ -66,6 +76,9 @@ if (conn2.connect("example.com", 443, trust)) { /* ... */ }
 | `tls_connection::recv(out, error)` | 读取应用数据，同一突发到达的多条 record 自动合并后一次返回 |
 | `tls_connection::close()` / `is_open()` | 关闭连接 / 连接状态 |
 | `tls_connection::session()` | 访问底层 `tls_session`（套件、密钥、序列号等） |
+| `tls_connection::set_skip_verify(skip)` / `skip_verify()` | 跳过对端证书认证（自签证书 / 内网测试环境）：仅关闭证书链验证、主机名匹配与服务端 CertificateVerify 校验，握手与密钥交换照常；默认 `false` |
+| `tls_connection::enable_ktls(error)` | 握手完成后启用 kTLS（Linux 内核 TLS 记录层卸载），成功后进入明文直通模式；失败时 `error` 说明原因（平台不支持 / 内核未开启 / 握手中 / 套件不支持） |
+| `tls_connection::ktls_active()` | 是否已成功启用 kTLS（明文直通模式激活） |
 | `tls_connection::native()` | 原生 socket 句柄 |
 | `tls_connection::attach(fd, take_ownership, error)` | 托管外部 socket 句柄（TCP 已连接 / accept 出的连接 / UDP 已 connect 或已 bind）；`take_ownership=false` 借用模式：`close()` 不关闭、不 shutdown 外部句柄 |
 | `tls_connection::client_handshake(host, trust, error)` | 在已托管 socket（`attach` 之后）上执行客户端握手，不建立传输连接；信任语义与 `connect` 一致 |
@@ -211,3 +224,39 @@ ex.run();                             // 驱动：poll 就绪并恢复挂起协�
 - [非阻塞 socket 示例](https://git.jphc.cn/lvshicheng/jpssl/-/tree/main/examples/tls_socket)：`nonblocking_echo` — 非阻塞监听 + 收发事件循环回环
 - [协程 I/O 示例](https://git.jphc.cn/lvshicheng/jpssl/-/tree/main/examples/tls_socket)：`coroutine_echo` — 双端协程回环
 ：`examples/https/` 的服务器与客户端基于本封装层实现，演示完整 HTTP 消息往返与 CT 审计端点。
+
+## kTLS（内核 TLS 记录层卸载，Linux）
+
+`include/ktls.hpp` / `src/ktls.cpp` 提供 **Linux 内核 TLS（kTLS）** 支持：握手仍在用户态完成后，把会话密钥通过 `setsockopt(SOL_TCP, TCP_ULP, "tls")` + `setsockopt(SOL_TLS, TLS_TX/TLS_RX, &crypto_info)` 交给内核，此后应用数据以明文直接 `send/recv`，由内核负责 TLS record 封装与加解密，降低系统调用与加解密开销。
+
+- **平台要求**：仅 Linux 内核 >= 4.13 且开启 `CONFIG_TLS`；其他平台（Windows / macOS / 不支持的内核）`ktls_is_supported()` 返回 `ktls_result::unsupported`，`enable_ktls()` 返回 `false` 并给出原因，优雅降级，不影响既有 TLS/DTLS 功能。
+- **套件映射**：TLS 1.2 / 1.3 的 AES-GCM-128/256、ChaCha20-Poly1305、AES-CCM、SM4-GCM/CCM。
+- **前提**：流式（TCP）socket、握手已完成、协商套件在内核 kTLS 支持列表内。
+
+```cpp
+tls_connection conn;
+if (conn.connect("example.com", 443)) {      // 用户态完成 TLS 1.3 握手
+    std::string err;
+    if (conn.enable_ktls(&err)) {              // 把会话密钥交给 Linux 内核
+        conn.send("GET / HTTP/1.1\r\nHost: example.com\r\n\r\n"); // 明文直通
+        std::vector<uint8_t> resp;
+        conn.recv(resp);                       // 内核解密后返回明文
+    } else {
+        // 内核不支持 kTLS：仍走用户态加解密，功能不受影响
+    }
+}
+```
+
+`ktls_active()` 可查询是否已激活明文直通模式；激活后 `send()` / `recv()` 直接读写明文，不再经用户态 `tls_encrypt` / `tls_decrypt`。
+
+### 底层 API（`ktls.hpp`，消息级）
+
+| 函数 | 说明 |
+|------|------|
+| `ktls_result ktls_is_supported()` | 检测当前系统是否支持 kTLS（仅 Linux 且内核开启 `CONFIG_TLS`） |
+| `ktls_result ktls_export_params(const tls_session& s, ktls_params& out)` | 从已握手完成的 `tls_session` 导出 TX/RX 密钥材料（key/iv/salt/rec_seq） |
+| `ktls_result ktls_enable(const ktls_params& p, int fd, std::string* error)` | 在已连接、已握手完成的 TCP socket 上启用内核 TLS，成功后 fd 进入明文直通模式 |
+
+`ktls_result` 枚举：`ok` / `unsupported` / `not_stream` / `invalid_params` / `handshake_pending` / `cipher_unsupported` / `syscall_failed`。
+
+单元测试：`tests/test_ktls.cpp`（16 项，已接入 ctest）。

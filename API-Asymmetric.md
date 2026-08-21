@@ -30,6 +30,7 @@ rsa4096_keygen(pub4, prv4);
 
 - **Montgomery CIOS** 乘法，Windows 走 MASM MULX 汇编（`rsa_mont_asm_win.asm`），Linux 走 GCC 内联汇编（`rsa_mont_asm.cpp`）；CPU 不支持 BMI2/ADX 时自动回退标量。
 - **CRT 半尺寸汇编**：私钥解密 p/q 模幂使用半尺寸 Montgomery 乘法（`mont_mul_half_asm`），核心吞吐提升约 1.3–1.45×。
+- **CRT 私钥签名**：PKCS#1 完整私钥解析自动携带 CRT 参数（p/q/dP/dQ/qInv），`rsa_pkcs1_sign` 优先 RSASP1 两路半宽模幂（RSA-2048 私钥签名 2186ms → 3ms、PSS 2436ms → 1ms）；仅含 n/d/e 的私钥自动回退全模幂。
 - **OpenMP 双线程**：`rsa_decrypt` / `rsa_crt_decrypt` 的两路独立模幂 m1/m2 用 `#pragma omp parallel sections num_threads(2)` 并行（2048/4096 解密实测提速 1.5–1.7×）；`-DJP_ENABLE_OPENMP=OFF` 时自动回退串行。
 - **批量模幂**：AVX2 / AVX-512 批量 Montgomery（`rsa_batch_dispatch.cpp`），用于服务器批量解密场景。
 - **keygen 素数预算兜底**：素数搜索预算 100ms，超时后从预制素数表（1024 位 ×50 对 + 2048 位 ×50 对，MR 已验证）随机取一组完成 keygen，保证永不卡死。预制素数公开、仅作测试/兜底，不用于生产密钥。
